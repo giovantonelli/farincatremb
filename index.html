@@ -129,7 +129,7 @@ const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const map = L.map('map', { zoomControl: false }).setView([41.0121, 16.7079], 16); // Grumo Appula di default
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_5tlo_1_3719fd869673271ad63404c9', {
   maxZoom: 19,
   subdomains: 'abcd',
   attribution: '&copy; OpenStreetMap, &copy; CARTO'
