@@ -33,13 +33,31 @@
 
   #map{ height:100vh; width:100%; background:var(--night); }
   .leaflet-tile-pane{
-  filter:invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+    filter:invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
   }
   .leaflet-control-attribution{
     background:rgba(11,19,38,0.65) !important;
     color:var(--mist) !important;
   }
   .leaflet-control-attribution a{ color:var(--gold) !important; }
+  .leaflet-control-zoom{
+    border:1px solid var(--line) !important;
+    box-shadow:0 6px 20px rgba(0,0,0,0.35) !important;
+  }
+  .leaflet-control-zoom a{
+    background:var(--panel) !important;
+    color:var(--paper) !important;
+    border-bottom:1px solid var(--line) !important;
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+  }
+  .leaflet-control-zoom a:hover{
+    background:rgba(11, 19, 38, 0.95) !important;
+    color:var(--gold) !important;
+  }
+  .leaflet-control-zoom a:last-child{
+    border-bottom:none !important;
+  }
 
   #info{
     position:fixed;
@@ -124,11 +142,12 @@
 </div>
 
 <script>
-// ==== CONFIGURAZIONE (compila SUPABASE_KEY con la tua anon key) ====
+// ==== CONFIGURAZIONE (incolla la tua anon key vera) ====
 const SUPABASE_URL = "https://dvefdzuxnmlrbywdxrwm.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR2ZWZkenV4bm1scmJ5d2R4cndtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NTgzNTQsImV4cCI6MjExMzQzNDM1NH0.HkVH7hiW8BI33TU5YEBbNgFkaGHa5zsIAqK4DUxS9w8";
+const INIZIO = new Date("2026-12-24T02:30:00+01:00").getTime();
 
-const map = L.map('map', { zoomControl: false }).setView([41.0121, 16.7079], 16); // Grumo Appula di default
+const map = L.map('map', { zoomControl: false }).setView([41.0121, 16.7079], 16);
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -143,19 +162,37 @@ const glowIcon = (stale) => L.divIcon({
   iconAnchor: [11, 11]
 });
 
-const marker = L.marker([41.0121, 16.7079], { icon: glowIcon(false) }).addTo(map);
+const marker = L.marker([41.0121, 16.7079], { icon: glowIcon(false) });
+let markerAggiunto = false;
 let segui = true;
 
 map.on('dragstart', () => segui = false);
 
 async function aggiorna() {
+  if (Date.now() < INIZIO) {
+    if (markerAggiunto) {
+      map.removeLayer(marker);
+      markerAggiunto = false;
+    }
+    document.getElementById('dot').className = 'dot stale';
+    document.getElementById('status-text').textContent = "Si parte il 24 dicembre alle 02:30";
+    document.getElementById('ora').textContent = "";
+    return;
+  }
+
   try {
     const r = await fetch(
       SUPABASE_URL + "/rest/v1/posizione?select=lat,lon,aggiornato&order=aggiornato.desc&limit=1",
       { headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY } }
     );
+    if (!r.ok) return;
     const dati = await r.json();
-    if (!dati.length) return;
+    if (!Array.isArray(dati) || !dati.length) {
+      document.getElementById('dot').className = 'dot stale';
+      document.getElementById('status-text').textContent = "In attesa di posizione…";
+      document.getElementById('ora').textContent = "";
+      return;
+    }
 
     const { lat, lon, aggiornato } = dati[0];
     const data = new Date(aggiornato);
@@ -164,6 +201,10 @@ async function aggiorna() {
 
     marker.setLatLng([lat, lon]);
     marker.setIcon(glowIcon(stale));
+    if (!markerAggiunto) {
+      marker.addTo(map);
+      markerAggiunto = true;
+    }
     if (segui) map.setView([lat, lon], Math.max(map.getZoom(), 17));
 
     document.getElementById('dot').className = 'dot' + (stale ? ' stale' : '');
