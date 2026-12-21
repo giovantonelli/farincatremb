@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Segui la Sfilata</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  body { margin: 0; font-family: -apple-system, sans-serif; }
+  #map { height: 100vh; width: 100%; }
+  #info {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.75); color: #fff; padding: 10px 18px;
+    border-radius: 20px; font-size: 14px; z-index: 1000;
+    text-align: center; max-width: 90vw;
+  }
+  #status { color: #4ade80; }
+  #status.old { color: #f87171; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="info">
+  <div id="status">In attesa di posizione...</div>
+  <div id="ora"></div>
+</div>
+
+<script>
+// ==== CONFIGURAZIONE (compila questi due campi) ====
+const SUPABASE_URL = "https://TUO-PROGETTO.supabase.co";
+const SUPABASE_KEY = "LA-TUA-ANON-KEY";
+
+const map = L.map('map').setView([45.4642, 9.19], 16); // Milano di default
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© OpenStreetMap'
+}).addTo(map);
+
+const marker = L.marker([45.4642, 9.19]).addTo(map);
+let segui = true; // se true, la mappa segue automaticamente il marker
+
+map.on('dragstart', () => segui = false);
+
+async function aggiorna() {
+  try {
+    const r = await fetch(
+      SUPABASE_URL + "/rest/v1/posizione?select=lat,lon,aggiornato&order=aggiornato.desc&limit=1",
+      { headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY } }
+    );
+    const dati = await r.json();
+    if (!dati.length) return;
+
+    const { lat, lon, aggiornato } = dati[0];
+    marker.setLatLng([lat, lon]);
+    if (segui) map.setView([lat, lon], Math.max(map.getZoom(), 17));
+
+    const data = new Date(aggiornato);
+    const secondiFa = Math.floor((Date.now() - data.getTime()) / 1000);
+    const st = document.getElementById('status');
+    st.textContent = secondiFa < 30 ? "🟢 Posizione aggiornata" : "🔴 Posizione ferma da " + secondiFa + "s";
+    st.className = secondiFa < 30 ? "" : "old";
+    document.getElementById('ora').textContent = data.toLocaleTimeString('it-IT');
+  } catch (e) { console.error(e); }
+}
+
+aggiorna();
+setInterval(aggiorna, 5000);
+</script>
+</body>
+</html>
