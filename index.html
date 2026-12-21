@@ -3,42 +3,147 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Segui la Sfilata</title>
+<title>Farin ca' Tremb</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,600;1,500&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <style>
-  body { margin: 0; font-family: -apple-system, sans-serif; }
-  #map { height: 100vh; width: 100%; }
-  #info {
-    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-    background: rgba(0,0,0,0.75); color: #fff; padding: 10px 18px;
-    border-radius: 20px; font-size: 14px; z-index: 1000;
-    text-align: center; max-width: 90vw;
+  :root{
+    --night: #0b1326;
+    --panel: rgba(11, 19, 38, 0.82);
+    --gold: #e8b65b;
+    --ember: #cf5a37;
+    --paper: #f3ecdd;
+    --mist: #93a4bf;
+    --line: rgba(232, 182, 91, 0.22);
   }
-  #status { color: #4ade80; }
-  #status.old { color: #f87171; }
+  *{ box-sizing:border-box; }
+  html, body{ height:100%; }
+  body{
+    margin:0;
+    font-family:'Work Sans', sans-serif;
+    background: var(--night);
+    color: var(--paper);
+  }
+
+  #map{ height:100vh; width:100%; background:var(--night); }
+  .leaflet-tile-pane{ filter:saturate(0.9) brightness(0.95); }
+  .leaflet-control-attribution{
+    background:rgba(11,19,38,0.65) !important;
+    color:var(--mist) !important;
+  }
+  .leaflet-control-attribution a{ color:var(--gold) !important; }
+
+  #info{
+    position:fixed;
+    top:16px; left:50%;
+    transform:translateX(-50%);
+    width:min(340px, calc(100vw - 32px));
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:16px 20px 14px;
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    box-shadow:0 10px 30px rgba(0,0,0,0.35);
+    z-index:1000;
+    text-align:center;
+  }
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-style:italic;
+    font-size:22px;
+    margin:0 0 2px;
+    letter-spacing:0.2px;
+  }
+  .subtitle{
+    margin:0 0 12px;
+    font-size:13px;
+    color:var(--mist);
+  }
+  .status-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    font-size:14px;
+    font-weight:500;
+  }
+  .dot{
+    width:9px; height:9px; border-radius:50%;
+    background:var(--gold);
+    animation:pulse 2s infinite;
+  }
+  .dot.stale{ background:var(--ember); animation:none; }
+  @keyframes pulse{
+    0%{ box-shadow:0 0 0 0 rgba(232,182,91,0.55); }
+    70%{ box-shadow:0 0 0 10px rgba(232,182,91,0); }
+    100%{ box-shadow:0 0 0 0 rgba(232,182,91,0); }
+  }
+  #ora{ margin-top:6px; font-size:12px; color:var(--mist); }
+
+  .marker-glow{
+    width:22px; height:22px; border-radius:50%;
+    background:radial-gradient(circle, var(--gold) 0%, rgba(232,182,91,0.25) 60%, transparent 75%);
+    box-shadow:0 0 14px 4px rgba(232,182,91,0.55);
+    animation:glow 2.2s infinite;
+  }
+  .marker-glow.stale{
+    background:radial-gradient(circle, var(--ember) 0%, rgba(207,90,55,0.2) 60%, transparent 75%);
+    box-shadow:0 0 10px 2px rgba(207,90,55,0.35);
+    animation:none;
+  }
+  @keyframes glow{
+    0%, 100%{ transform:scale(1); }
+    50%{ transform:scale(1.15); }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .dot, .marker-glow{ animation:none; }
+  }
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div id="info">
-  <div id="status">In attesa di posizione...</div>
-  <div id="ora"></div>
+  <h1>Farin ca' Tremb</h1>
+  <p class="subtitle">la notte dei fornai, Grumo Appula</p>
+  <div class="status-row">
+    <span class="dot" id="dot"></span>
+    <span id="status-text">In attesa di posizione…</span>
+  </div>
+  <p id="ora"></p>
 </div>
 
 <script>
-// ==== CONFIGURAZIONE (compila questi due campi) ====
+// ==== CONFIGURAZIONE (compila SUPABASE_KEY con la tua anon key) ====
 const SUPABASE_URL = "https://dvefdzuxnmlrbywdxrwm.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR2ZWZkenV4bm1scmJ5d2R4cndtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4NTgzNTQsImV4cCI6MjExMzQzNDM1NH0.HkVH7hiW8BI33TU5YEBbNgFkaGHa5zsIAqK4DUxS9w8";
 
-const map = L.map('map').setView([45.4642, 9.19], 16); // Milano di default
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+const map = L.map('map', { zoomControl: false }).setView([41.0121, 16.7079], 16); // Grumo Appula di default
+L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
   maxZoom: 19,
-  attribution: '© OpenStreetMap'
+  subdomains: 'abcd',
+  attribution: '&copy; OpenStreetMap, &copy; CARTO'
 }).addTo(map);
 
-const marker = L.marker([45.4642, 9.19]).addTo(map);
-let segui = true; // se true, la mappa segue automaticamente il marker
+const glowIcon = (stale) => L.divIcon({
+  className: '',
+  html: `<div class="marker-glow${stale ? ' stale' : ''}"></div>`,
+  iconSize: [22, 22],
+  iconAnchor: [11, 11]
+});
+
+const marker = L.marker([41.0121, 16.7079], { icon: glowIcon(false) }).addTo(map);
+let segui = true;
 
 map.on('dragstart', () => segui = false);
 
@@ -52,14 +157,18 @@ async function aggiorna() {
     if (!dati.length) return;
 
     const { lat, lon, aggiornato } = dati[0];
-    marker.setLatLng([lat, lon]);
-    if (segui) map.setView([lat, lon], Math.max(map.getZoom(), 17));
-
     const data = new Date(aggiornato);
     const secondiFa = Math.floor((Date.now() - data.getTime()) / 1000);
-    const st = document.getElementById('status');
-    st.textContent = secondiFa < 30 ? "🟢 Posizione aggiornata" : "🔴 Posizione ferma da " + secondiFa + "s";
-    st.className = secondiFa < 30 ? "" : "old";
+    const stale = secondiFa >= 30;
+
+    marker.setLatLng([lat, lon]);
+    marker.setIcon(glowIcon(stale));
+    if (segui) map.setView([lat, lon], Math.max(map.getZoom(), 17));
+
+    document.getElementById('dot').className = 'dot' + (stale ? ' stale' : '');
+    document.getElementById('status-text').textContent = stale
+      ? "Ferma da " + secondiFa + "s"
+      : "La sfilata è in cammino";
     document.getElementById('ora').textContent = data.toLocaleTimeString('it-IT');
   } catch (e) { console.error(e); }
 }
